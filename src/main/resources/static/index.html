@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inventory Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;600&family=Spline+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">HT</div>
+      <div>
+        <div class="brand-title">Inventory Command Center</div>
+        <div class="brand-sub">High-Throughput Query Service</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill" id="envPill">Env: Local</span>
+      <a class="ghost" href="/actuator/health" target="_blank" rel="noreferrer">Health</a>
+      <a class="ghost" href="/actuator/metrics" target="_blank" rel="noreferrer">Metrics</a>
+      <a class="solid" href="#ingest">Ingest</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav class="nav">
+        <a href="#overview" class="nav-link">Overview</a>
+        <a href="#ingest" class="nav-link">Ingest</a>
+        <a href="#query" class="nav-link">Query</a>
+        <a href="#activity" class="nav-link">Activity</a>
+      </nav>
+
+      <div class="sidebar-card">
+        <div class="card-title">System Status</div>
+        <div class="status-row">
+          <span class="status-dot" id="healthDot"></span>
+          <span id="healthLabel">Checking...</span>
+        </div>
+        <div class="status-meta" id="healthMeta">Awaiting health probe</div>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="card-title">Quick Filters</div>
+        <div class="chip-group" id="quickStatusChips">
+          <button class="chip" data-status="AVAILABLE">Available</button>
+          <button class="chip" data-status="RESERVED">Reserved</button>
+          <button class="chip" data-status="IN_TRANSIT">In Transit</button>
+          <button class="chip" data-status="DAMAGED">Damaged</button>
+          <button class="chip" data-status="OUT_OF_STOCK">Out of Stock</button>
+        </div>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="card-title">Recent Actions</div>
+        <ul class="mini-log" id="miniLog"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="overview" class="panel hero">
+        <div>
+          <div class="eyebrow">Live Inventory Intelligence</div>
+          <h1>Track ingestion throughput and query performance in one place.</h1>
+          <p class="hero-copy">This console connects directly to the inventory API. Load data in bulk, validate ingestion speed, and query indexed inventory in real time.</p>
+          <div class="hero-actions">
+            <button class="solid" id="runSampleIngest">Run Sample Ingest</button>
+            <button class="ghost" id="refreshOverview">Refresh Overview</button>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="hero-card-title">Live Signal</div>
+          <canvas id="latencyChart" width="300" height="120" aria-label="Latency chart"></canvas>
+          <div class="hero-card-meta">
+            <div>
+              <div class="metric-label">Last query</div>
+              <div class="metric-value" id="lastQueryLatency">-- ms</div>
+            </div>
+            <div>
+              <div class="metric-label">Last ingest</div>
+              <div class="metric-value" id="lastIngestDuration">-- ms</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="metrics">
+        <div class="metric-card">
+          <div class="metric-label">Total Inventory</div>
+          <div class="metric-value" id="totalInventory">--</div>
+          <div class="metric-sub">rows in database</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Ingest Throughput</div>
+          <div class="metric-value" id="ingestThroughput">--</div>
+          <div class="metric-sub">items/sec (last batch)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Batch Size</div>
+          <div class="metric-value" id="batchSize">500</div>
+          <div class="metric-sub">configured batch write size</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Query Latency</div>
+          <div class="metric-value" id="queryLatency">--</div>
+          <div class="metric-sub">last request duration</div>
+        </div>
+      </section>
+
+      <section id="ingest" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Ingest Inventory</h2>
+            <p>Batch JSON ingestion or CSV upload with validation and upsert semantics.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="ghost" id="addRow">Add Row</button>
+            <button class="solid" id="submitIngest">Ingest Batch</button>
+          </div>
+        </div>
+
+        <div class="ingest-grid">
+          <div class="ingest-table-wrap">
+            <table class="ingest-table" aria-label="Batch ingest table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Location</th>
+                  <th>Quantity</th>
+                  <th>Status</th>
+                  <th>Source</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="ingestTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="upload-card">
+            <div class="upload-title">CSV Upload</div>
+            <p>Drop a CSV file with headers: <code>sku, location, quantity, status, source, attributes</code>.</p>
+            <label class="upload-zone" id="uploadZone">
+              <input type="file" id="csvInput" accept=".csv" />
+              <span>Drag & drop CSV or click to browse</span>
+            </label>
+            <button class="solid" id="uploadCsv">Upload CSV</button>
+            <div class="upload-meta" id="uploadMeta">No file selected.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="query" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Query Inventory</h2>
+            <p>Filter by SKU, location, status, quantity range, and update timestamps.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="ghost" id="resetFilters">Reset</button>
+            <button class="solid" id="runQuery">Run Query</button>
+          </div>
+        </div>
+
+        <form class="filter-grid" id="queryForm">
+          <label>
+            SKU
+            <input type="text" name="sku" placeholder="SKU-1001" />
+          </label>
+          <label>
+            Location
+            <input type="text" name="location" placeholder="WH-1" />
+          </label>
+          <label>
+            Status
+            <select name="status" multiple>
+              <option value="AVAILABLE">AVAILABLE</option>
+              <option value="RESERVED">RESERVED</option>
+              <option value="IN_TRANSIT">IN_TRANSIT</option>
+              <option value="DAMAGED">DAMAGED</option>
+              <option value="OUT_OF_STOCK">OUT_OF_STOCK</option>
+            </select>
+          </label>
+          <label>
+            Min Qty
+            <input type="number" name="minQuantity" min="0" placeholder="0" />
+          </label>
+          <label>
+            Max Qty
+            <input type="number" name="maxQuantity" min="0" placeholder="500" />
+          </label>
+          <label>
+            Updated After
+            <input type="datetime-local" name="updatedAfter" />
+          </label>
+          <label>
+            Updated Before
+            <input type="datetime-local" name="updatedBefore" />
+          </label>
+          <label>
+            Sort
+            <select name="sort">
+              <option value="updatedAt,desc">updatedAt,desc</option>
+              <option value="updatedAt,asc">updatedAt,asc</option>
+              <option value="createdAt,desc">createdAt,desc</option>
+              <option value="quantity,desc">quantity,desc</option>
+              <option value="quantity,asc">quantity,asc</option>
+              <option value="sku,asc">sku,asc</option>
+            </select>
+          </label>
+          <label>
+            Page Size
+            <input type="number" name="size" min="1" max="500" value="25" />
+          </label>
+        </form>
+
+        <div class="query-meta">
+          <div class="status-distribution" id="statusDistribution"></div>
+          <div class="pagination">
+            <button class="ghost" id="prevPage">Prev</button>
+            <div class="page-label" id="pageLabel">Page 1</div>
+            <button class="ghost" id="nextPage">Next</button>
+          </div>
+        </div>
+
+        <div class="results-table-wrap">
+          <table class="results-table" aria-label="Inventory results">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Quantity</th>
+                <th>Source</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+          <div class="empty-state" id="emptyState">No results yet. Run a query to view inventory.</div>
+        </div>
+      </section>
+
+      <section id="activity" class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Activity Feed</h2>
+            <p>Recent ingestion and query actions from this console.</p>
+          </div>
+        </div>
+        <ul class="activity-log" id="activityLog"></ul>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
